@@ -74,7 +74,7 @@
     }
 
     /* Disabled */
-    &:disabled {
+    &:is(:disabled, :where(a)[aria-disabled="true"]) {
       background-color: var(--stc-button--disabled-bg-color);
       border-color: var(--stc-secondary-color);
       color: var(--stc-button--disabled-text-color);
@@ -111,7 +111,7 @@
         );
       }
 
-      &:disabled {
+      &:is(:disabled, :where(a)[aria-disabled="true"]) {
         background-color: var(--stc-button--disabled-bg-color--primary);
         border-color: var(--stc-button--disabled-bg-color--primary);
         color: var(--stc-button--disabled-text-color--primary);
@@ -163,7 +163,7 @@
         color: color-mix(in srgb, var(--stc-primary-color) 95%, #000 5%);
       }
 
-      &:disabled {
+      &:is(:disabled, :where(a)[aria-disabled="true"]) {
         border-color: var(--stc-secondary-color);
       }
 
@@ -189,7 +189,7 @@
         color: color-mix(in srgb, var(--stc-primary-color) 95%, #000 5%);
       }
 
-      &:disabled {
+      &:is(:disabled, :where(a)[aria-disabled="true"]) {
         background: none;
       }
 
@@ -220,7 +220,7 @@
         color: color-mix(in srgb, var(--stc-button--text-color) 95%, #000 5%);
       }
 
-      &:disabled {
+      &:is(:disabled, :where(a)[aria-disabled="true"]) {
         background: none;
         color: var(--stc-button--disabled-text-color);
       }
@@ -266,7 +266,7 @@
         );
       }
 
-      &:disabled {
+      &:is(:disabled, :where(a)[aria-disabled="true"]) {
         box-shadow: none;
         border-color: var(--stc-button--disabled-bg-color--danger);
       }

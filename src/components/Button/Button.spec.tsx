@@ -1,6 +1,8 @@
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 import Button from "./Button";
+import userEvent from "@testing-library/user-event";
+import type { MouseEvent } from "react";
 
 test("should render the button with the correct content", () => {
   render(<Button>Click me</Button>);
@@ -156,3 +158,111 @@ test("should render a button with the correct variant", async () => {
   const button4 = container4.getElementsByClassName("stc-button-var--link")[0];
   expect(button4).toBeInTheDocument();
 });
+
+test("loading button is disabled, busy, and cannot be activated", async () => {
+  const onClick = jest.fn();
+  const user = userEvent.setup();
+  const { rerender } = render(
+    <Button loading onClick={onClick} aria-disabled={false} aria-busy={false}>
+      Save
+    </Button>,
+  );
+  const button = screen.getByRole("button", { name: /Save/i });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toHaveAttribute("aria-busy", "true");
+  await user.click(button);
+  await user.tab();
+  await user.keyboard("{Enter} ");
+  expect(onClick).not.toHaveBeenCalled();
+  rerender(<Button onClick={onClick}>Save</Button>);
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(onClick).toHaveBeenCalledTimes(1);
+});
+
+test("link variant with href is a single styled anchor that preserves accessible attributes and click handlers", async () => {
+  const onClick = jest.fn();
+  const onAnchorClick = jest.fn((event: MouseEvent<HTMLAnchorElement>) => event.preventDefault());
+  const user = userEvent.setup();
+  const { container } = render(
+    <Button
+      variant="link"
+      href="#docs"
+      aria-label="Read the documentation"
+      aria-describedby="link-help"
+      className="custom-button"
+      onClick={onClick}
+      anchorProps={{
+        className: "custom-anchor",
+        target: "_blank",
+        rel: "noreferrer",
+        onClick: onAnchorClick,
+      }}
+    >
+      Documentation
+    </Button>,
+  );
+  const link = screen.getByRole("link", { name: "Read the documentation" });
+  expect(link).toHaveAttribute("href", "#docs");
+  expect(link).toHaveAttribute("aria-describedby", "link-help");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noreferrer");
+  expect(link).toHaveClass("stc-button", "stc-button-var--link", "custom-button", "custom-anchor");
+  expect(container.querySelector("a button")).toBeNull();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  await user.tab();
+  expect(link).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(onClick).toHaveBeenCalledTimes(1);
+  expect(onAnchorClick).toHaveBeenCalledTimes(1);
+  await user.click(link);
+  expect(onClick).toHaveBeenCalledTimes(2);
+  expect(onAnchorClick).toHaveBeenCalledTimes(2);
+});
+
+test.each(["loading", "disabled"] as const)(
+  "%s link has no navigation or activation and resumes when enabled",
+  async state => {
+    const onClick = jest.fn();
+    const onAnchorClick = jest.fn((event: MouseEvent<HTMLAnchorElement>) => event.preventDefault());
+    const onClickCapture = jest.fn();
+    const onKeyDown = jest.fn();
+    const user = userEvent.setup();
+    const props = {
+      variant: "link" as const,
+      href: "#docs",
+      onClick,
+      anchorProps: {
+        onClick: onAnchorClick,
+        onClickCapture,
+        onKeyDown,
+        tabIndex: 0,
+        "aria-disabled": false,
+      },
+    };
+    const { rerender } = render(<Button {...props} {...{ [state]: true }}>Details</Button>);
+    const link = screen.getByRole("link", { name: /Details/i });
+    expect(link).not.toHaveAttribute("href");
+    expect(link).toHaveAttribute("aria-disabled", "true");
+    expect(link).toHaveAttribute("tabindex", "-1");
+    if (state === "loading") expect(link).toHaveAttribute("aria-busy", "true");
+    await user.tab();
+    expect(link).not.toHaveFocus();
+    fireEvent.keyDown(link, { key: "Enter" });
+    fireEvent.keyDown(link, { key: " " });
+    expect(onKeyDown).not.toHaveBeenCalled();
+    await user.click(link);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onAnchorClick).not.toHaveBeenCalled();
+    expect(onClickCapture).not.toHaveBeenCalled();
+    rerender(<Button {...props}>Details</Button>);
+    const active = screen.getByRole("link", { name: "Details" });
+    expect(active).toHaveAttribute("href", "#docs");
+    expect(active).toHaveAttribute("tabindex", "0");
+    await user.click(active);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onAnchorClick).toHaveBeenCalledTimes(1);
+    expect(onClickCapture).toHaveBeenCalledTimes(1);
+  },
+);

@@ -8,6 +8,13 @@ const TYPEAHEAD_TIMEOUT_MS = 500;
 
 type ActiveIndexFallback = "first" | "last";
 
+const enabledIndex = (list: SelectOption[], start: number, step: 1 | -1) => {
+  for (let i = start; i >= 0 && i < list.length; i += step) {
+    if (!list[i].disabled) return i;
+  }
+  return -1;
+};
+
 const Select = (props: SelectProps) => {
   const {
     options,
@@ -79,21 +86,25 @@ const Select = (props: SelectProps) => {
 
       if (multiSelect) {
         if (Array.isArray(selectValue) && selectValue.length > 0) {
-          const index = list.findIndex((option) =>
-            (selectValue as string[]).includes(option.value)
+          const index = list.findIndex(
+            (option) => !option.disabled && selectValue.includes(option.value)
           );
           if (index >= 0) {
             return index;
           }
         }
       } else if (typeof selectValue === "string" && selectValue) {
-        const index = list.findIndex((option) => option.value === selectValue);
+        const index = list.findIndex(
+          (option) => !option.disabled && option.value === selectValue
+        );
         if (index >= 0) {
           return index;
         }
       }
 
-      return fallback === "last" ? list.length - 1 : 0;
+      return fallback === "last"
+        ? enabledIndex(list, list.length - 1, -1)
+        : enabledIndex(list, 0, 1);
     },
     [multiSelect, selectValue]
   );
@@ -159,17 +170,16 @@ const Select = (props: SelectProps) => {
     }
   };
 
-  const closeDropdown = ({
-    restoreFocus = false,
-  }: { restoreFocus?: boolean } = {}) => {
+  const focusTrigger = () => {
+    const target = rest.searchable ? searchBoxRef.current : triggerRef.current;
+    target?.focus();
+  };
+
+  const closeDropdown = () => {
     setSelectActive(false);
     restoreSearchDisplay();
     setActiveIndex(-1);
-
-    if (restoreFocus) {
-      const target = rest.searchable ? searchBoxRef.current : triggerRef.current;
-      target?.focus();
-    }
+    focusTrigger();
   };
 
   const handleSelectClick = () => {
@@ -205,6 +215,8 @@ const Select = (props: SelectProps) => {
       >
         {optionsAsObject[option]?.label}
         <button
+          type="button"
+          disabled={disabled}
           onClick={(e) => onTagRemove(e, option)}
           className="stc-select__multi-item-close"
         >
@@ -262,6 +274,8 @@ const Select = (props: SelectProps) => {
   };
 
   const selectOption = (option: SelectOption) => {
+    if (disabled || option.disabled) return;
+
     let newValue: string | string[];
 
     if (multiSelect) {
@@ -292,6 +306,7 @@ const Select = (props: SelectProps) => {
     if (!multiSelect) {
       setSelectActive(false);
       setActiveIndex(-1);
+      focusTrigger();
     }
   };
 
@@ -334,7 +349,7 @@ const Select = (props: SelectProps) => {
 
     if (selectActive) {
       const filtered = getOptions(nextSearchValue);
-      setActiveIndex(filtered.length > 0 ? 0 : -1);
+      setActiveIndex(enabledIndex(filtered, 0, 1));
     }
   };
 
@@ -363,24 +378,15 @@ const Select = (props: SelectProps) => {
     }
 
     setActiveIndex((prevIndex) => {
-      switch (key) {
-        case "ArrowDown":
-          if (prevIndex < 0) {
-            return computeInitialActiveIndex(list, "first");
-          }
-          return Math.min(prevIndex + 1, list.length - 1);
-        case "ArrowUp":
-          if (prevIndex < 0) {
-            return computeInitialActiveIndex(list, "last");
-          }
-          return Math.max(prevIndex - 1, 0);
-        case "Home":
-          return 0;
-        case "End":
-          return list.length - 1;
-        default:
-          return prevIndex;
+      if (key === "Home") return enabledIndex(list, 0, 1);
+      if (key === "End") return enabledIndex(list, list.length - 1, -1);
+
+      const step = key === "ArrowDown" ? 1 : -1;
+      if (prevIndex < 0 || !list[prevIndex] || list[prevIndex].disabled) {
+        return computeInitialActiveIndex(list, step === 1 ? "first" : "last");
       }
+      const next = enabledIndex(list, prevIndex + step, step);
+      return next < 0 ? prevIndex : next;
     });
   };
 
@@ -401,8 +407,9 @@ const Select = (props: SelectProps) => {
     state.timer = setTimeout(resetTypeaheadBuffer, TYPEAHEAD_TIMEOUT_MS);
 
     const list = getOptions();
-    const matchIndex = list.findIndex((option) =>
-      option.label.toLowerCase().startsWith(buffer)
+    const matchIndex = list.findIndex(
+      (option) =>
+        !option.disabled && option.label.toLowerCase().startsWith(buffer)
     );
 
     if (matchIndex < 0) {
@@ -457,7 +464,7 @@ const Select = (props: SelectProps) => {
     switch (key) {
       case "Escape":
         e.preventDefault();
-        closeDropdown({ restoreFocus: true });
+        closeDropdown();
         return;
       case "ArrowDown":
         e.preventDefault();
@@ -525,7 +532,7 @@ const Select = (props: SelectProps) => {
     switch (key) {
       case "Escape":
         e.preventDefault();
-        closeDropdown({ restoreFocus: true });
+        closeDropdown();
         return;
       case "ArrowDown":
         e.preventDefault();
@@ -579,7 +586,7 @@ const Select = (props: SelectProps) => {
   const activeOptionId = () => {
     const list = getOptions();
 
-    if (selectActive && activeIndex >= 0 && list[activeIndex]) {
+    if (selectActive && list[activeIndex] && !list[activeIndex].disabled) {
       return `${componentId}-option-${list[activeIndex].value}`;
     }
 
@@ -602,6 +609,8 @@ const Select = (props: SelectProps) => {
     >
       <div
         role="combobox"
+        aria-label={rest["aria-label"]}
+        aria-labelledby={rest["aria-labelledby"]}
         id={componentId}
         aria-controls={`listbox-${componentId}`}
         aria-haspopup="listbox"
@@ -645,6 +654,8 @@ const Select = (props: SelectProps) => {
               ref={searchBoxRef}
               type="text"
               role="searchbox"
+              aria-label={rest["aria-label"]}
+              aria-labelledby={rest["aria-labelledby"]}
               disabled={disabled}
               aria-disabled={disabled}
               aria-controls={`listbox-${componentId}`}
@@ -659,6 +670,8 @@ const Select = (props: SelectProps) => {
         <span className="stc-select__icon">
           {allowClear && selectValue?.length > 0 ? (
             <button
+              type="button"
+              disabled={disabled}
               className="stc-select__clear"
               onClick={handleClear}
             >
@@ -698,11 +711,16 @@ const Select = (props: SelectProps) => {
                   "stc-select__option": true,
                   "stc-select__display-text": true,
                   "stc-select__option--selected": isSelected(option),
+                  "stc-select__option--disabled": option.disabled,
                   "stc-select__option--active":
-                    selectActive && index === activeIndex,
+                    selectActive && !option.disabled && index === activeIndex,
                 })}
                 aria-selected={isSelected(option)}
-                onMouseEnter={() => setActiveIndex(index)}
+                aria-disabled={option.disabled}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => {
+                  if (!option.disabled) setActiveIndex(index);
+                }}
                 onClick={() => onItemClick(option)}
               >
                 {option.label}

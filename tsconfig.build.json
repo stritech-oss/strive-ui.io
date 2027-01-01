@@ -1,9 +1,11 @@
 {
   "extends": "./tsconfig.json",
+  "include": ["src"],
   "exclude": [
     "dist",
     "node_modules",
     "src/setupTest.ts",
+    "src/**/*.stories.ts",
     "src/**/*.stories.tsx",
     "src/**/*.spec.tsx",
     "src/**/*.test.tsx",

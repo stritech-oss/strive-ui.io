@@ -1,4 +1,4 @@
 import Select from "./Select";
 
-export type { SelectProps } from "./Select.types";
+export type { SelectOption, SelectProps } from "./Select.types";
 export { Select };

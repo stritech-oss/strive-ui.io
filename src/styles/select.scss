@@ -298,8 +298,8 @@
 
       &.stc-select__option--disabled {
         cursor: not-allowed;
-        background-color: var(--stc-background-color--disabled);
-        color: var(--stc-text-color--disabled);
+        background-color: var(--stc-select--disabled-bg-color);
+        color: var(--stc-select--disabled-text-color);
       }
     }
   }

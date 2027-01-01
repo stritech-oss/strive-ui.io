@@ -24,6 +24,144 @@ jest.mock("../Icon", () => ({
 }));
 
 describe("Select Component", () => {
+  describe("Disabled options and form behavior", () => {
+    const options = [
+      { label: "Apricot", value: "apricot", disabled: true },
+      { label: "Apple", value: "apple" },
+      { label: "Berry", value: "berry", disabled: true },
+      { label: "Pear", value: "pear" },
+      { label: "Plum", value: "plum", disabled: true },
+    ];
+
+    test("skips disabled options at both ends, between items and during typeahead", async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <Select
+          options={options}
+          onChange={onChange}
+          id="fruit"
+        />
+      );
+      const trigger = screen.getByRole("combobox");
+      trigger.focus();
+
+      for (const [key, value] of [
+        ["{ArrowUp}", "pear"],
+        ["{Home}", "apple"],
+        ["{ArrowDown}", "pear"],
+        ["{ArrowDown}", "pear"],
+        ["{ArrowUp}", "apple"],
+        ["{End}", "pear"],
+        ["a", "apple"],
+      ]) {
+        await user.keyboard(key);
+        expect(trigger).toHaveAttribute(
+          "aria-activedescendant",
+          `fruit-option-${value}`
+        );
+      }
+      await user.keyboard("{Enter}");
+      expect(onChange).toHaveBeenCalledWith("apple");
+    });
+
+    test("keeps disabled options visible without activating or selecting them", async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <Select
+          options={options}
+          onChange={onChange}
+          aria-label="Fruit"
+        />
+      );
+      const trigger = screen.getByRole("combobox", { name: "Fruit" });
+      await user.click(trigger);
+
+      const berry = screen.getByRole("option", { name: "Berry" });
+      expect(berry).toHaveAttribute("aria-disabled", "true");
+      expect(berry).toHaveClass("stc-select__option--disabled");
+      await user.click(berry);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(berry).not.toHaveClass("stc-select__option--active");
+
+      await user.click(screen.getByRole("option", { name: "Pear" }));
+      expect(onChange).toHaveBeenCalledWith("pear");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(trigger).toHaveFocus();
+    });
+
+    test("ignores a disabled selected value and handles an all-disabled list", async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      const { rerender } = render(
+        <Select
+          id="fruit"
+          options={options}
+          value="berry"
+          onChange={onChange}
+        />
+      );
+      const trigger = screen.getByRole("combobox");
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute(
+        "aria-activedescendant",
+        "fruit-option-apple"
+      );
+
+      rerender(
+        <Select
+          options={options.map((option) => ({ ...option, disabled: true }))}
+          onChange={onChange}
+        />
+      );
+      await user.keyboard("{Enter}{Home}{ArrowDown}{Enter}");
+      expect(trigger).not.toHaveAttribute("aria-activedescendant");
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    test("labels the searchable control and skips disabled matches", async () => {
+      const user = userEvent.setup();
+      const onChange = jest.fn();
+      render(
+        <>
+          <span id="label">Fruit</span>
+          <Select
+            options={options}
+            searchable
+            aria-labelledby="label"
+            onChange={onChange}
+          />
+        </>
+      );
+      await user.click(screen.getByRole("combobox", { name: "Fruit" }));
+      const search = screen.getByRole("searchbox", { name: "Fruit" });
+      await user.keyboard("ap{Enter}");
+      expect(onChange).toHaveBeenLastCalledWith("apple");
+      expect(search).toHaveValue("Apple");
+      expect(search).toHaveFocus();
+    });
+
+    test("removing a tag and clearing a selection never submit the enclosing form", async () => {
+      const user = userEvent.setup();
+      const submit = jest.fn((e) => e.preventDefault());
+      render(
+        <form onSubmit={submit}>
+          <Select
+            options={options}
+            multiSelect
+            value={["apple"]}
+            allowClear
+          />
+        </form>
+      );
+      await user.click(screen.getByRole("button", { name: "Deselect Apple" }));
+      await user.click(screen.getByRole("button", { name: "Clear selection" }));
+      expect(submit).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Basic Rendering", () => {
     test("should render select component with placeholder", () => {
       render(
